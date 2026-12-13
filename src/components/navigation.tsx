@@ -1,7 +1,7 @@
 "use client";
 import { TransitionLink, useAdminNavigation } from "./admin-transitions";
 import { Spinner } from "./action-feedback";
-import { CATALOG_SECTIONS } from "@/lib/admin/catalog/sections";
+import { NAV_SECTIONS } from "@/lib/admin/catalog/sections";
 
 type NavLink = { href: string; label: string; icon: string };
 type NavGroup = { label: string | null; links: NavLink[] };
@@ -10,12 +10,11 @@ const baseLinks: NavLink[] = [
   { href: "/", label: "Overview", icon: "◈" },
   { href: "/profiles", label: "Profiles", icon: "♙" },
   { href: "/media", label: "Media library", icon: "▧" },
-  { href: "/votes", label: "Votes & ratings", icon: "↕" },
 ];
 
-/** One unlabeled group for the base links, then one group per distinct catalog `group`, in CATALOG_SECTIONS order. */
+/** One unlabeled group for the base links, then one group per distinct catalog `group`, in NAV_SECTIONS order. */
 function navGroups(): NavGroup[] {
-  const catalogGroups = CATALOG_SECTIONS.reduce<NavGroup[]>((groups, section) => {
+  const catalogGroups = NAV_SECTIONS.reduce<NavGroup[]>((groups, section) => {
     const link: NavLink = { href: `/${section.key}`, label: section.title, icon: section.icon };
     const existing = groups.find((group) => group.label === section.group);
     if (!existing) return [...groups, { label: section.group, links: [link] }];

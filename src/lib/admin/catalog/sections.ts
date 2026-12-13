@@ -1,7 +1,7 @@
 export const CATALOG_SECTIONS = [
   { key: "prompt-chains", title: "Prompt chains", singular: "prompt chain", group: "Prompts", icon: "⌁" },
-  { key: "prompt-chain-steps", title: "Chain steps", singular: "chain step", group: "Prompts", icon: "≡" },
-  { key: "prompt-chain-mix", title: "Chain mix", singular: "mix entry", group: "Prompts", icon: "◐" },
+  { key: "prompt-chain-steps", title: "Chain steps", singular: "chain step", group: "Prompts", icon: "≡", mergedInto: "prompt-chains" },
+  { key: "prompt-chain-mix", title: "Chain mix", singular: "mix entry", group: "Prompts", icon: "◐", mergedInto: "prompt-chains" },
   { key: "generation-examples", title: "Examples", singular: "example", group: "Prompts", icon: "❝" },
   { key: "terms", title: "Terms", singular: "term", group: "Prompts", icon: "¶" },
   { key: "generation-requests", title: "Generation requests", singular: "request", group: "Activity", icon: "↗" },
@@ -13,6 +13,9 @@ export const CATALOG_SECTIONS = [
 ] as const;
 
 export type CatalogSection = (typeof CATALOG_SECTIONS)[number];
+
+/** Sidebar sections: a section merged into another page is reached from that page instead. */
+export const NAV_SECTIONS = CATALOG_SECTIONS.filter((section) => !("mergedInto" in section));
 export type CatalogKey = CatalogSection["key"];
 
 export function catalogSection(key: string): CatalogSection | null {

@@ -28,7 +28,8 @@ function catalogPath(pathname: string): { section: NonNullable<ReturnType<typeof
 
 export function adminSection(pathname: string) {
   if (pathname === "/profiles") return "profiles";
-  if (pathname === "/votes") return "votes";
+  if (pathname.startsWith("/profiles/")) return "profile";
+  if (pathname === "/votes" || pathname === "/media/votes") return "votes";
   if (pathname === "/media") return "media";
   if (pathname === "/media/new") return "create";
   if (pathname.startsWith("/media/")) return "edit";
@@ -38,7 +39,7 @@ export function adminSection(pathname: string) {
 }
 
 export const sectionTitles = {
-  overview: "Overview", profiles: "Profiles", votes: "Votes & ratings",
+  overview: "Overview", profiles: "Profiles", profile: "Profile", votes: "Media library",
   media: "Media library", create: "Create post", edit: "Edit post",
 };
 

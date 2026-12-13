@@ -10,7 +10,7 @@ export function statistics(data: Snapshot, now: Date) {
   })).sort((a,b) => b.points - a.points);
   const writers = data.writers.map(w => {
     const posts = data.media.filter(m => m.character_id === w.id);
-    return { name: w.name ?? "Retired writer", count: posts.length, points: posts.reduce((n,m) => n + m.score, 0) };
+    return { id: w.id, name: w.name ?? "Retired writer", count: posts.length, points: posts.reduce((n,m) => n + m.score, 0) };
   }).filter(w => w.count > 0).sort((a,b) => b.count - a.count);
   const activity = Array.from({ length: 14 }, (_, i) => {
     const d = new Date(`${today}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - 13 + i);

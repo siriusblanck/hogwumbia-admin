@@ -25,7 +25,7 @@ vi.mock("@/app/(admin)/media/actions", () => ({ createMedia: h.create, updateMed
 vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({ auth: { signInWithOAuth: h.oauth } }) }));
 import { AdminTransitions, RouteContent, TransitionLink, useAdminNavigation } from "@/components/admin-transitions";
 import Navigation from "@/components/navigation";
-import { CATALOG_SECTIONS } from "@/lib/admin/catalog/sections";
+import { CATALOG_SECTIONS, NAV_SECTIONS } from "@/lib/admin/catalog/sections";
 import PageSkeleton from "@/components/page-skeleton";
 import Search from "@/components/search";
 import { ActionButton, Disclosure, FormFeedback, SubmitButton } from "@/components/action-feedback";
@@ -53,21 +53,23 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe("grouped navigation", () => {
-  it("renders all 15 links across the expected groups and marks the active link", () => {
+  it("renders 12 links across the expected groups and marks the active link", () => {
     h.path = "/llm-models";
     render(<AdminTransitions><Navigation /></AdminTransitions>);
     const nav = screen.getByRole("navigation", { name: "Admin navigation" });
-    expect(within(nav).getAllByRole("link")).toHaveLength(4 + CATALOG_SECTIONS.length);
+    expect(within(nav).getAllByRole("link")).toHaveLength(3 + NAV_SECTIONS.length);
+    expect(3 + NAV_SECTIONS.length).toBe(12);
     expect(["Prompts", "Activity", "Models", "Access"]).toEqual(
       [...new Set(CATALOG_SECTIONS.map((section) => section.group))],
     );
     for (const label of ["Prompts", "Activity", "Models", "Access"]) {
       expect(within(nav).getByText(label).className).toBe("nav-group-label");
     }
-    for (const base of ["Overview", "Profiles", "Media library", "Votes & ratings"]) {
+    for (const merged of ["Votes & ratings", "Chain steps", "Chain mix"]) expect(within(nav).queryByRole("link", { name: merged })).toBeNull();
+    for (const base of ["Overview", "Profiles", "Media library"]) {
       expect(within(nav).getByRole("link", { name: base }).getAttribute("aria-current")).toBeNull();
     }
-    for (const section of CATALOG_SECTIONS) {
+    for (const section of NAV_SECTIONS) {
       const link = within(nav).getByRole("link", { name: section.title });
       expect(link.getAttribute("href")).toBe(`/${section.key}`);
       expect(link.getAttribute("aria-current")).toBe(section.key === "llm-models" ? "page" : null);
@@ -150,7 +152,7 @@ describe("navigation feedback", () => {
     vi.useFakeTimers(); const remove = vi.spyOn(window, "removeEventListener"); const view = render(<Harness/>);
     window.history.replaceState({}, "", "/votes");
     fireEvent.popState(window);
-    expect(screen.getByRole("status", { name: "Loading votes & ratings" })).toBeTruthy();
+    expect(screen.getByRole("status", { name: "Loading media library" })).toBeTruthy();
     expect(h.push).not.toHaveBeenCalled();
     await act(async () => { await vi.advanceTimersByTimeAsync(150); });
     view.unmount(); expect(remove).toHaveBeenCalledWith("popstate", expect.any(Function)); remove.mockRestore();
@@ -182,7 +184,7 @@ describe("navigation feedback", () => {
 });
 
 describe("accessible loading and action states", () => {
-  it.each([["/", "overview"], ["/profiles", "profiles"], ["/votes", "votes & ratings"], ["/media", "media library"], ["/media/new", "create post"], ["/media/id", "edit post"]])("announces the matching skeleton for %s", (path, title) => {
+  it.each([["/", "overview"], ["/profiles", "profiles"], ["/votes", "media library"], ["/media/votes", "media library"], ["/profiles/id", "profile"], ["/media", "media library"], ["/media/new", "create post"], ["/media/id", "edit post"]])("announces the matching skeleton for %s", (path, title) => {
     const { container } = render(<PageSkeleton pathname={path}/>);
     expect(screen.getByRole("status").getAttribute("aria-label")).toBe(`Loading ${title}`);
     expect(container.querySelector(".skeleton-block")).not.toBeNull();

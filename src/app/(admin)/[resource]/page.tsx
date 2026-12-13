@@ -26,7 +26,7 @@ export default async function ResourceList({
   const title = resource.title.toLowerCase();
 
   return (
-    <>
+    <div className="fit">
       <Heading
         title={resource.title}
         description={resource.description}
@@ -39,11 +39,11 @@ export default async function ResourceList({
       )}
       {resource.note && <p className="notice catalog-note">{resource.note}</p>}
       <Search q={q} placeholder={`Search ${title}…`} />
-      <section className="panel table-panel">
+      <section className="panel table-panel fit-fill">
         <RecordTable resource={resource} rows={result.rows} labels={labels} />
         {!result.total && <Empty>{q ? `No ${title} match your search.` : `No ${title} yet.`}</Empty>}
         <Pagination {...result} q={q} />
       </section>
-    </>
+    </div>
   );
 }

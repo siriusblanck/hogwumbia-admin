@@ -11,6 +11,16 @@ const nextConfig: NextConfig = {
       bodySizeLimit: "4mb",
     },
   },
+  // Votes live inside the media library; chain steps and the mix live on each prompt chain.
+  // Temporary (307) so browsers don't cache the moves while the layout is still settling.
+  async redirects() {
+    return [
+      { source: "/votes", destination: "/media/votes", permanent: false },
+      { source: "/prompt-chain-steps", destination: "/prompt-chains", permanent: false },
+      { source: "/prompt-chain-mix", destination: "/prompt-chains", permanent: false },
+      { source: "/prompt-chain-mix/:id", destination: "/prompt-chains/:id", permanent: false },
+    ];
+  },
   images: {
     remotePatterns: supabaseUrl
       ? [{

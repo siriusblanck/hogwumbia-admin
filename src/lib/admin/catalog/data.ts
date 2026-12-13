@@ -29,7 +29,7 @@ function mergeRelationTables(groups: RelationTable[][]): RelationTable[] {
   return Array.from(merged, ([table, labelColumns]) => ({ table, labelColumns }));
 }
 
-async function loadLabels(admin: AdminClient, tables: RelationTable[]): Promise<RelationLabels> {
+export async function loadLabels(admin: AdminClient, tables: RelationTable[]): Promise<RelationLabels> {
   const entries = await Promise.all(
     tables.map(async ({ table, labelColumns }) => {
       const rows = await readAll(admin, table, ["id", ...labelColumns].join(","), labelRowSchema, [{ column: "id", ascending: true }]);
