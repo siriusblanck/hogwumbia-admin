@@ -5,13 +5,15 @@ Week 6's separate admin app, sharing the existing Hog Wumbia Supabase project. T
 ## What it does
 
 - Overview: all-time profiles, posts, votes, approval percentage; 14-day activity; weekly net house points; most-used characters; most divisive post (largest number of opposing vote pairs).
-- Profiles: read/search all profiles, houses, staff flags, contribution counts and join dates.
-- Media: paginated searchable library; create a real AI caption and image using the public app's character prompts and quotas; read original prompts/models; update caption and accessibility description; delete the media and associated votes/image.
-- Votes: read/search individual upvotes/downvotes with member and post links.
-- Prompts — Prompt chains (read), Chain steps (read), Chain mix (read/update weights), Examples (CRUD), Terms (CRUD).
+- Profiles: read/search all profiles, houses, staff flags, contribution counts and join dates. Each member opens a profile page with their details, their posts and votes, and links that filter the media library by their ID.
+- Media: paginated searchable library; create a real AI caption and image using the public app's character prompts and quotas; read original prompts/models; update caption and accessibility description; delete the media and associated votes/image. Each post page keeps editing, its voters and its prompts in tabs.
+- Votes: the media library's second tab, at `/media/votes`. The old `/votes` address redirects there. Read/search individual upvotes/downvotes with member and post links.
+- Prompts — Prompt chains: one page per writer's chain with its steps (read), its mix weight (update), its examples and a summary of its generation requests. The old Chain steps and Chain mix addresses redirect there. Examples (CRUD), Terms (CRUD).
 - Activity — Generation requests (read), LLM responses (read).
 - Models — LLM providers (CRUD), LLM models (CRUD).
 - Access — Signup domains (CRUD), Email whitelist (CRUD).
+
+On desktop each page fits the window, so the page itself never scrolls. A long list or prompt scrolls inside its own panel. Phones keep normal scrolling.
 
 Profiles and votes are intentionally read-only, matching the assignment; prompt chains, chain steps, generation requests, and LLM responses are read-only for the same reason, and chain mix is update-only. Creating media publishes it under the signed-in administrator's own profile and house. It uses the same weekly topic and 3-per-user / 100-global daily limits as the public app. Voting counters and house points remain database-derived.
 
