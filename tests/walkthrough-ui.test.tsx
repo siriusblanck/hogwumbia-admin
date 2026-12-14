@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 /* Behavior inventory (admin walkthrough, December 2026):
  * Fit: the reworked pages render inside one `.fit` root so desktop layouts hold one screen.
+ * No icons: no page renders arrow, check, chevron or pictogram glyphs; votes read "n up · n down".
  * Overview: each writer with a chain opens it (initial and rank stay out of the link's name);
  *           a writer without a chain is plain text; "View votes" opens the media library's votes.
  * Media library: Posts | Votes & ratings tabs; search matches an author's profile ID.
@@ -13,26 +14,29 @@
  * Profiles: each member opens a profile page with details, options that filter the media
  *           library by their ID, and tabs for their posts and votes; unknown IDs are not found.
  * Prompt chains: one page per chain lists every chain (current one marked) with its steps,
- *                mix form (prompt-chain-mix, keyed by the chain), examples and requests;
+ *                examples and requests, and no mix card;
  *                an empty catalog says so; old chain-step addresses redirect to their chain.
+ * Catalog records: one screen. An editable record shows its form (fields in a two-column grid,
+ *                  three-line text areas) beside only the facts the form can't change, plus delete;
+ *                  related records open in tabs; a read-only record shows every field.
  */
 import type { ReactNode } from "react";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { formFieldSpecs, RESOURCES } from "@/lib/admin/catalog/registry";
+import { RESOURCES } from "@/lib/admin/catalog/registry";
 import type { ChainWorkspace } from "@/lib/admin/catalog/chain-workspace";
 import type { Snapshot } from "@/lib/admin/data";
 
 const h = vi.hoisted(() => ({
-  snapshot: vi.fn(), media: vi.fn(), voters: vi.fn(), workspace: vi.fn(), writerChains: vi.fn(), getRecord: vi.fn(),
+  snapshot: vi.fn(), media: vi.fn(), voters: vi.fn(), workspace: vi.fn(), writerChains: vi.fn(), chainList: vi.fn(), getRecord: vi.fn(), choices: vi.fn(), segment: null as string | null,
   notFound: vi.fn(() => { throw new Error("not-found"); }),
   redirect: vi.fn((path: string) => { throw new Error(`redirect:${path}`); }),
   rethrow: (error: unknown) => { if (error instanceof Error && /^(redirect|not-found)/.test(error.message)) throw error; },
 }));
 vi.mock("@/lib/admin/data", () => ({ loadSnapshot: h.snapshot, loadMedia: h.media, loadMediaVotes: h.voters, mediaUrl: (path: string) => `https://cdn.example/${path}` }));
-vi.mock("@/lib/admin/catalog/chain-workspace", () => ({ loadChainWorkspace: h.workspace, loadWriterChains: h.writerChains }));
-vi.mock("@/lib/admin/catalog/data", () => ({ getRecord: h.getRecord }));
-vi.mock("next/navigation", () => ({ notFound: h.notFound, redirect: h.redirect, unstable_rethrow: h.rethrow }));
+vi.mock("@/lib/admin/catalog/chain-workspace", () => ({ loadChainWorkspace: h.workspace, loadWriterChains: h.writerChains, loadChainList: h.chainList }));
+vi.mock("@/lib/admin/catalog/data", () => ({ getRecord: h.getRecord, loadFormChoices: h.choices }));
+vi.mock("next/navigation", () => ({ notFound: h.notFound, redirect: h.redirect, unstable_rethrow: h.rethrow, useSelectedLayoutSegment: () => h.segment }));
 // eslint-disable-next-line @next/next/no-img-element -- a plain stand-in for next/image in tests
 vi.mock("next/image", () => ({ default: ({ src, alt }: { src: string; alt: string }) => <img src={src} alt={alt} /> }));
 vi.mock("@/components/admin-transitions", () => ({
@@ -50,7 +54,9 @@ import Profiles from "@/app/(admin)/profiles/page";
 import ProfilePage from "@/app/(admin)/profiles/[id]/page";
 import PromptChains from "@/app/(admin)/prompt-chains/page";
 import PromptChain from "@/app/(admin)/prompt-chains/[id]/page";
+import ChainsLayout from "@/app/(admin)/prompt-chains/layout";
 import ChainStep from "@/app/(admin)/prompt-chain-steps/[id]/page";
+import RecordPage from "@/app/(admin)/[resource]/[id]/page";
 
 const ada = "c270c3da-f5b1-47dd-8e21-b76703c91c2f";
 const ben = "892c1fff-2698-4c28-bffd-8f1eb5df182b";
@@ -87,12 +93,16 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+const ICONS = /[\u2190-\u21FF\u2300-\u23FF\u2600-\u27BF\u2B00-\u2BFF]|\+ /u;
+const expectNoIcons = (container: HTMLElement) => expect(container.textContent).not.toMatch(ICONS);
+
 describe("overview", () => {
   it("fits one screen and opens each writer's prompt chain", async () => {
     const { container } = render(await Overview());
     expect(container.querySelector(".fit")).not.toBeNull();
     expect(screen.getByRole("link", { name: /^Albus Dumbledore/ }).getAttribute("href")).toBe(`/prompt-chains/${chainA}`);
-    expect(screen.getByRole("link", { name: "View votes →" }).getAttribute("href")).toBe("/media/votes");
+    expect(screen.getByRole("link", { name: "View votes" }).getAttribute("href")).toBe("/media/votes");
+    expectNoIcons(container);
   });
 
   it("shows a writer without a chain as plain text", async () => {
@@ -107,6 +117,8 @@ describe("media library", () => {
   it("shows Posts and Votes & ratings as tabs of one library", async () => {
     const { container } = render(await Library({ searchParams: none() }));
     expect(container.querySelector(".fit")).not.toBeNull();
+    expect(screen.getAllByText("1 up · 0 down")).toHaveLength(2);
+    expectNoIcons(container);
     const views = screen.getByRole("navigation", { name: "Media library views" });
     expect(within(views).getByRole("link", { name: "Posts" }).getAttribute("aria-current")).toBe("page");
     expect(within(views).getByRole("link", { name: "Votes & ratings" }).getAttribute("href")).toBe("/media/votes");
@@ -119,7 +131,8 @@ describe("media library", () => {
   });
 
   it("lists votes under the Votes & ratings tab, linking members and posts", async () => {
-    render(await MediaVotes({ searchParams: none() }));
+    const { container } = render(await MediaVotes({ searchParams: none() }));
+    expectNoIcons(container);
     const views = screen.getByRole("navigation", { name: "Media library views" });
     expect(within(views).getByRole("link", { name: "Votes & ratings" }).getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("link", { name: "Ben Test" }).getAttribute("href")).toBe(`/profiles/${ben}`);
@@ -143,13 +156,16 @@ describe("post editor", () => {
   it("keeps editing, votes and prompts in tabs on one screen", async () => {
     const { container } = await open();
     expect(container.querySelector(".fit")).not.toBeNull();
+    expectNoIcons(container);
     const tabs = screen.getByRole("tablist", { name: "Post tools" });
     expect(within(tabs).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Edit", "Votes (1)", "Prompts"]);
     expect(screen.getByLabelText("Caption")).toBeTruthy();
     fireEvent.click(within(tabs).getByRole("tab", { name: "Votes (1)" }));
     const panel = screen.getByRole("tabpanel");
     expect(within(panel).getByRole("link", { name: "Ben Test" }).getAttribute("href")).toBe(`/profiles/${ben}`);
-    expect(within(panel).getByText("↑ Upvote")).toBeTruthy();
+    expect(within(panel).getByText("Upvote")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Back to Media library" }).getAttribute("href")).toBe("/media");
+    expect(screen.getByText("1 up · 0 down · 1 net point")).toBeTruthy();
     fireEvent.click(within(tabs).getByRole("tab", { name: "Prompts" }));
     expect(within(screen.getByRole("tabpanel")).getByText("Caption prompt text")).toBeTruthy();
   });
@@ -222,7 +238,9 @@ describe("profiles", () => {
     expect(within(screen.getByRole("tabpanel")).getByRole("link", { name: /Turnstile drama/ }).getAttribute("href")).toBe(`/media/${turnstile}`);
     fireEvent.click(within(tabs).getByRole("tab", { name: "Votes cast (1)" }));
     const votes = screen.getByRole("tabpanel");
-    expect(within(votes).getByText("↓ Downvote")).toBeTruthy();
+    expect(within(votes).getByText("Downvote")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Back to Profiles" }).getAttribute("href")).toBe("/profiles");
+    expectNoIcons(container);
     expect(within(votes).getByRole("link", { name: "Halal cart hero" }).getAttribute("href")).toBe(`/media/${halal}`);
   });
 
@@ -236,7 +254,6 @@ const workspace = (): ChainWorkspace => ({
   chains: [chain(chainA, "Albus Dumbledore's Owl Post", writer, true), chain(chainB, "Luna Lovegood's Owl Post", null, false)],
   selected: {
     chain: chain(chainA, "Albus Dumbledore's Owl Post", writer, true),
-    mix: { prompt_chain_id: chainA, weight: 3, is_enabled: true, updated_at: "2026-10-29T00:00:00Z" },
     steps: [
       { id: ada, prompt_chain_id: chainA, step_order: 1, title: "Caption", llm_model_id: model, instructions: "Write it.", created_at: "2026-10-29T00:00:00Z" },
       { id: ben, prompt_chain_id: chainA, step_order: 2, title: "Illustration", llm_model_id: model, instructions: "Paint it.", created_at: "2026-10-29T00:00:00Z" },
@@ -245,13 +262,20 @@ const workspace = (): ChainWorkspace => ({
     requests: { total: 2, succeeded: 1, failed: 1, pending: 0, latest: "2026-12-03T00:00:00Z" },
   },
   labels: { characters: { [writer]: "Albus Dumbledore" }, llm_models: { [model]: "Gemini text" } },
-  mixFields: formFieldSpecs(RESOURCES["prompt-chain-mix"], {}),
 });
 
+const chainLinks = [{ id: chainA, name: "Albus Dumbledore's Owl Post", active: true }, { id: chainB, name: "Luna Lovegood's Owl Post", active: false }];
+
 describe("prompt chains", () => {
-  it("keeps a chain's steps, mix, examples and requests on one page", async () => {
+  beforeEach(() => { h.chainList.mockResolvedValue(chainLinks); });
+  /** The layout keeps the chain list; the page under it is only the chosen chain's detail. */
+  const openChain = async (page: ReactNode) => render(await ChainsLayout({ children: page }));
+
+  it("keeps a chain's steps, examples and requests on one page, with no mix card", async () => {
     h.workspace.mockResolvedValue(workspace());
-    const { container } = render(await PromptChain({ params: Promise.resolve({ id: chainA }) }));
+    h.segment = chainA;
+    const { container } = await openChain(await PromptChain({ params: Promise.resolve({ id: chainA }) }));
+    expect(container.querySelector(".chain-workspace > .chain-list + .sr-only + .local-frame.chain-frame > .chain-detail")).not.toBeNull();
     expect(h.workspace).toHaveBeenCalledWith(chainA);
     expect(container.querySelector(".fit")).not.toBeNull();
     const list = screen.getByRole("navigation", { name: "Prompt chains" });
@@ -261,24 +285,27 @@ describe("prompt chains", () => {
     expect(screen.getByText("Write it.")).toBeTruthy();
     expect(screen.getByText("Paint it.")).toBeTruthy();
     expect(screen.getAllByText("Gemini text")).toHaveLength(2);
-    expect(container.querySelector<HTMLInputElement>('input[name="resource"]')?.value).toBe("prompt-chain-mix");
-    expect(container.querySelector<HTMLInputElement>('input[name="id"]')?.value).toBe(chainA);
-    expect((screen.getByLabelText("Weight") as HTMLInputElement).value).toBe("3");
-    expect((screen.getByRole("checkbox", { name: "Enabled" }) as HTMLInputElement).checked).toBe(true);
-    expect(screen.getByRole("button", { name: "Save mix" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Mix" })).toBeNull();
+    expect(screen.queryByLabelText("Weight")).toBeNull();
+    expect(container.querySelector("form")).toBeNull();
     expect(screen.getByRole("link", { name: "Ten points." }).getAttribute("href")).toBe(`/generation-examples/${example}`);
-    expect(screen.getByRole("link", { name: "+ Add example" }).getAttribute("href")).toBe("/generation-examples/new");
+    expect(screen.getByRole("link", { name: "Add example" }).getAttribute("href")).toBe("/generation-examples/new");
+    expectNoIcons(container);
     expect(screen.getByText("2 total · 1 succeeded · 1 failed")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "View requests →" }).getAttribute("href")).toBe(`/generation-requests?${new URLSearchParams({ q: "Albus Dumbledore's Owl Post" })}`);
+    expect(screen.getByRole("link", { name: "View requests" }).getAttribute("href")).toBe(`/generation-requests?${new URLSearchParams({ q: "Albus Dumbledore's Owl Post" })}`);
   });
 
   it("opens on the first chain and says when there are none", async () => {
     h.workspace.mockResolvedValue(workspace());
-    render(await PromptChains());
+    h.segment = null;
+    await openChain(await PromptChains());
     expect(h.workspace).toHaveBeenCalledWith(null);
+    expect(screen.getByRole("link", { name: /Albus Dumbledore's Owl Post/ }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("heading", { level: 2, name: "Albus Dumbledore's Owl Post" })).toBeTruthy();
     cleanup();
+    h.chainList.mockResolvedValue([]);
     h.workspace.mockResolvedValue({ ...workspace(), chains: [], selected: null });
-    render(await PromptChains());
+    await openChain(await PromptChains());
     expect(screen.getByText("No prompt chains yet.")).toBeTruthy();
   });
 
@@ -293,5 +320,42 @@ describe("prompt chains", () => {
     expect(h.getRecord).toHaveBeenCalledWith(RESOURCES["prompt-chain-steps"], ada);
     h.getRecord.mockResolvedValue(null);
     await expect(ChainStep({ params: Promise.resolve({ id: ada }) })).rejects.toThrow("not-found");
+  });
+});
+
+describe("catalog records", () => {
+  const open = async (resource: string, id: string) => render(await RecordPage({ params: Promise.resolve({ resource, id }), searchParams: none() }));
+  const terms = (container: HTMLElement) => Array.from(container.querySelectorAll(".record-meta dt")).map((dt) => dt.textContent);
+
+  it("fits an example's form beside the facts it can't change", async () => {
+    h.choices.mockResolvedValue({ prompt_chains: { [chainA]: "Albus Dumbledore's Owl Post" } });
+    h.getRecord.mockResolvedValue({ row: { id: example, prompt_chain_id: chainA, scene: "Hall", twist: null, caption: "Ten points.", notes: null, is_active: true, created_at: "2026-10-29T00:00:00Z", updated_at: "2026-10-30T00:00:00Z" }, labels: {}, related: [] });
+    const { container } = await open("generation-examples", example);
+    expect(container.querySelector(".fit .record-fit.fit-fill.is-editable")).not.toBeNull();
+    expect(screen.getByRole("link", { name: "Back to Examples" }).getAttribute("href")).toBe("/generation-examples");
+    expect(container.querySelectorAll(".record-editor .form-field")).toHaveLength(6);
+    expect(Array.from(container.querySelectorAll("textarea")).map((area) => area.rows)).toEqual([3, 3, 3]);
+    expect(terms(container)).toEqual(["Added", "Updated", "ID"]);
+    expect(screen.getByRole("button", { name: "Delete example" })).toBeTruthy();
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expectNoIcons(container);
+  });
+
+  it("opens related records in tabs beside an editable record", async () => {
+    h.choices.mockResolvedValue({});
+    h.getRecord.mockResolvedValue({ row: { id: example, name: "Google", website_url: null, is_active: true, created_at: "2026-10-29T00:00:00Z" }, labels: {}, related: [{ related: RESOURCES["llm-providers"].related![0], resource: RESOURCES["llm-models"], rows: [] }] });
+    const { container } = await open("llm-providers", example);
+    expect(container.querySelector(".record-fit.is-editable.has-related")).not.toBeNull();
+    expect(within(screen.getByRole("tablist", { name: "Related records" })).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Models (0)"]);
+  });
+
+  it("shows every field of a read-only record, with its related records", async () => {
+    h.getRecord.mockResolvedValue({ row: { id: example, created_at: "2026-10-29T00:00:00Z", requested_by: ada, prompt_chain_id: chainA, status: "succeeded", source: "backfill", owl_post_date: "2026-10-29", user_twist: null, error_message: null, generation_id: null, completed_at: null }, labels: {}, related: [{ related: RESOURCES["generation-requests"].related![0], resource: RESOURCES["llm-responses"], rows: [] }] });
+    const { container } = await open("generation-requests", example);
+    expect(h.choices).not.toHaveBeenCalled();
+    expect(container.querySelector("form")).toBeNull();
+    expect(container.querySelector(".record-fit.has-related:not(.is-editable)")).not.toBeNull();
+    expect(terms(container)).toEqual([...RESOURCES["generation-requests"].fields.map((field) => field.label), "ID"]);
+    expect(screen.getByRole("tab", { name: "LLM responses (0)" })).toBeTruthy();
   });
 });

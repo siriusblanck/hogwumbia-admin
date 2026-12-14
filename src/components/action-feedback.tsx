@@ -20,14 +20,14 @@ export function SubmitButton({ children, pendingLabel, className = "text-link", 
 
 export function FormFeedback({ state, pending }: { state: FormState; pending: boolean }) {
   if (pending) return null;
-  return <>{state.error && <p className="notice error" role="alert"><span aria-hidden="true">!</span>{state.error}</p>}{state.success && <p className="notice" role="status"><span className="success-check" aria-hidden="true">✓</span>{state.success}</p>}</>;
+  return <>{state.error && <p className="notice error" role="alert">{state.error}</p>}{state.success && <p className="notice" role="status">{state.success}</p>}</>;
 }
 
 export function Disclosure({ title, children, className = "" }: { title: string; children: ReactNode; className?: string }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   return <section className={`disclosure ${className}`} data-open={open}>
-    <button className="disclosure-toggle" type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(value => !value)}>{title}<span aria-hidden="true">⌄</span></button>
+    <button className="disclosure-toggle" type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(value => !value)}>{title}</button>
     <div className="disclosure-panel" id={id} aria-hidden={!open} inert={!open}><div className="disclosure-inner">{children}</div></div>
   </section>;
 }

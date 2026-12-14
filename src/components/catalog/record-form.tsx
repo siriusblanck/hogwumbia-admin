@@ -19,7 +19,7 @@ function initialDraft(fields: FormFieldSpec[], values: Record<string, CatalogVal
 
 function TextControl({ field, value, onChange, id }: ControlProps) {
   const shared = { id, name: field.name, required: field.required, maxLength: field.max, value, onChange };
-  if (field.kind === "textarea") return <textarea rows={4} {...shared} />;
+  if (field.kind === "textarea") return <textarea rows={3} {...shared} />;
   if (field.kind === "email") return <input type="email" {...shared} />;
   if (field.kind === "url") return <input type="url" {...shared} />;
   if (field.kind === "domain") return <input type="text" inputMode="url" autoCapitalize="none" {...shared} />;
@@ -94,19 +94,19 @@ function FormField({ field, draft, setDraft, formId }: { field: FormFieldSpec; d
   if (field.kind === "boolean") {
     const onChange = (event: ChangeEvent<HTMLInputElement>) => setDraft((previous) => ({ ...previous, [field.name]: event.target.checked }));
     return (
-      <>
+      <div className="form-field">
         <CheckboxControl field={field} checked={draft[field.name] as boolean} onChange={onChange} id={id} />
         {field.help && <p className="fine">{field.help}</p>}
-      </>
+      </div>
     );
   }
   const onChange = (event: TextChange) => setDraft((previous) => ({ ...previous, [field.name]: event.target.value }));
   return (
-    <>
+    <div className="form-field">
       <label htmlFor={id}>{field.label}</label>
       <FieldControl field={field} value={draft[field.name] as string} onChange={onChange} id={id} />
       {field.help && <p className="fine">{field.help}</p>}
-    </>
+    </div>
   );
 }
 

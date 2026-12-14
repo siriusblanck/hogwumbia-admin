@@ -26,6 +26,12 @@ function catalogPath(pathname: string): { section: NonNullable<ReturnType<typeof
   return section ? { section, rest } : null;
 }
 
+/** The catalog section and the rest of the path for `/<key>` and `/<key>/<rest>`; null otherwise. */
+export function catalogRoute(pathname: string) {
+  const catalog = catalogPath(pathname);
+  return catalog ? { key: catalog.section.key, rest: catalog.rest } : null;
+}
+
 export function adminSection(pathname: string) {
   if (pathname === "/profiles") return "profiles";
   if (pathname.startsWith("/profiles/")) return "profile";
@@ -48,4 +54,20 @@ export function sectionTitle(pathname: string): string {
   const catalog = catalogPath(pathname);
   if (catalog) return catalog.rest === "new" ? `New ${catalog.section.singular}` : catalog.section.title;
   return sectionTitles[adminSection(pathname) as keyof typeof sectionTitles];
+}
+
+const CHAIN_PAGE = /^\/prompt-chains(\/[^/]+)?$/;
+/** `/prompt-chains` or one chain's page: the chain list beside one chain's detail. */
+export const isChainPage = (pathname: string) => CHAIN_PAGE.test(pathname);
+const LIBRARY_VIEWS = new Set(["/media", "/media/votes"]);
+const LIST_SECTIONS = new Set(["profiles", "media", "votes", "catalog-list"]);
+
+/**
+ * True when a navigation keeps the page around it and reloads one region: switching chains,
+ * switching the media library's Posts and Votes tabs, or searching and paging within a list.
+ */
+export function keepsFrame(from: string, to: string): boolean {
+  if (CHAIN_PAGE.test(from) && CHAIN_PAGE.test(to)) return true;
+  if (LIBRARY_VIEWS.has(from) && LIBRARY_VIEWS.has(to)) return true;
+  return from === to && LIST_SECTIONS.has(adminSection(to));
 }

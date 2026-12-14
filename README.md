@@ -8,14 +8,16 @@ Week 6's separate admin app, sharing the existing Hog Wumbia Supabase project. T
 - Profiles: read/search all profiles, houses, staff flags, contribution counts and join dates. Each member opens a profile page with their details, their posts and votes, and links that filter the media library by their ID.
 - Media: paginated searchable library; create a real AI caption and image using the public app's character prompts and quotas; read original prompts/models; update caption and accessibility description; delete the media and associated votes/image. Each post page keeps editing, its voters and its prompts in tabs.
 - Votes: the media library's second tab, at `/media/votes`. The old `/votes` address redirects there. Read/search individual upvotes/downvotes with member and post links.
-- Prompts — Prompt chains: one page per writer's chain with its steps (read), its mix weight (update), its examples and a summary of its generation requests. The old Chain steps and Chain mix addresses redirect there. Examples (CRUD), Terms (CRUD).
+- Prompts — Prompt chains: one page per writer's chain with its steps (read), its examples and a summary of its generation requests. Picking another chain reloads only the chain's detail. The old Chain steps and Chain mix addresses redirect there. Examples (CRUD), Terms (CRUD).
 - Activity — Generation requests (read), LLM responses (read).
 - Models — LLM providers (CRUD), LLM models (CRUD).
 - Access — Signup domains (CRUD), Email whitelist (CRUD).
 
-On desktop each page fits the window, so the page itself never scrolls. A long list or prompt scrolls inside its own panel. Phones keep normal scrolling.
+On desktop each page fits the window, so the page itself never scrolls. A long list or prompt scrolls inside its own panel. Phones keep normal scrolling. Catalog records show their form beside the facts the form can't change, with related records in tabs.
 
-Profiles and votes are intentionally read-only, matching the assignment; prompt chains, chain steps, generation requests, and LLM responses are read-only for the same reason, and chain mix is update-only. Creating media publishes it under the signed-in administrator's own profile and house. It uses the same weekly topic and 3-per-user / 100-global daily limits as the public app. Voting counters and house points remain database-derived.
+The interface uses words, not icons. While a page loads, its skeleton has the page's own headings, labels and layout, with bars in place of data, so nothing jumps when the data arrives (`src/components/skeletons/`). Switching chains, switching the media library's tabs, searching and paging keep the page on screen and reload only the part that changes (`keepsFrame` in `src/lib/admin/navigation.ts`, `LocalFrame` in `src/components/local-frame.tsx`).
+
+Profiles and votes are intentionally read-only, matching the assignment; prompt chains, chain steps, generation requests, and LLM responses are read-only for the same reason, and chain mix is update-only in the catalog code, though the admin no longer shows it. Creating media publishes it under the signed-in administrator's own profile and house. It uses the same weekly topic and 3-per-user / 100-global daily limits as the public app. Voting counters and house points remain database-derived.
 
 ## Access boundary
 
@@ -48,7 +50,7 @@ The migration backfilled deterministic seed data from the existing public app ro
 
 Only the admin app's own "Create post" flow (in Media) logs new generation requests and LLM responses, tagged `source: "admin_app"`. Posts made through the public app only ever appear in this data via the one-time backfill — the public app does not write to these tables.
 
-Signup domains, the email whitelist, and the chain mix weights are stored for future use but are not yet enforced or read by the public app; the relevant pages say so.
+Signup domains and the email whitelist are stored for future use but are not yet enforced or read by the public app. The relevant pages say so. The chain mix weights stay in the database, but the admin no longer shows them, because nothing reads them.
 
 ## Run
 

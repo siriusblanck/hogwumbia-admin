@@ -6,6 +6,8 @@ import { searchText } from "@/lib/admin/catalog/display";
 import { listQuery, paginate } from "@/lib/admin/validation";
 import { Heading, Search, Pagination, Empty } from "@/components/ui";
 import RecordTable from "@/components/catalog/record-table";
+import { LocalFrame } from "@/components/local-frame";
+import { catalogSearch } from "@/lib/admin/page-copy";
 
 export default async function ResourceList({
   params,
@@ -38,12 +40,14 @@ export default async function ResourceList({
         </p>
       )}
       {resource.note && <p className="notice catalog-note">{resource.note}</p>}
-      <Search q={q} placeholder={`Search ${title}…`} />
-      <section className="panel table-panel fit-fill">
-        <RecordTable resource={resource} rows={result.rows} labels={labels} />
-        {!result.total && <Empty>{q ? `No ${title} match your search.` : `No ${title} yet.`}</Empty>}
-        <Pagination {...result} q={q} />
-      </section>
+      <Search q={q} placeholder={catalogSearch(resource.title)} />
+      <LocalFrame className="fit-fill region">
+        <section className="panel table-panel">
+          <RecordTable resource={resource} rows={result.rows} labels={labels} />
+          {!result.total && <Empty>{q ? `No ${title} match your search.` : `No ${title} yet.`}</Empty>}
+          <Pagination {...result} q={q} />
+        </section>
+      </LocalFrame>
     </div>
   );
 }

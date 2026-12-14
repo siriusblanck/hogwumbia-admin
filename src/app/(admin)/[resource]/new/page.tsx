@@ -23,14 +23,16 @@ export default async function NewRecord({ params }: { params: Promise<{ resource
   const fields = formFieldSpecs(resource, choices);
 
   return (
-    <>
+    <div className="fit">
       <Link className="text-link" href={`/${resource.key}`}>
-        ← {resource.title}
+        Back to {resource.title}
       </Link>
       <Heading title={`New ${resource.singular}`} />
-      <section className="panel">
-        <RecordForm resourceKey={resource.key} fields={fields} values={defaultValues(fields)} submitLabel={`Create ${resource.singular}`} pendingLabel="Creating…" />
-      </section>
-    </>
+      <div className="record-fit fit-fill">
+        <section className="panel record-editor" aria-label={`New ${resource.singular}`}>
+          <RecordForm resourceKey={resource.key} fields={fields} values={defaultValues(fields)} submitLabel={`Create ${resource.singular}`} pendingLabel="Creating…" />
+        </section>
+      </div>
+    </div>
   );
 }

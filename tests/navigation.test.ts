@@ -3,7 +3,7 @@
  * Ambiguity: an already-selected tab is a no-op; cached route changes still get
  * 150ms of feedback, with no minimum wait when reduced motion is requested. */
 import { describe, expect, it } from "vitest";
-import { adminSection, navigationDestination, sectionTitle } from "@/lib/admin/navigation";
+import { adminSection, keepsFrame, navigationDestination, sectionTitle } from "@/lib/admin/navigation";
 import { CATALOG_SECTIONS, NAV_SECTIONS } from "@/lib/admin/catalog/sections";
 const current = "https://admin.example/media?page=2";
 const uuid = "c270c3da-f5b1-47dd-8e21-b76703c91c2f";
@@ -46,4 +46,32 @@ describe("sidebar sections", () => {
     expect(NAV_SECTIONS.map((section) => section.key)).not.toContain("prompt-chain-mix");
     expect(NAV_SECTIONS.map((section) => section.key)).toEqual(CATALOG_SECTIONS.filter((section) => !section.key.startsWith("prompt-chain-")).map((section) => section.key));
   });
+});
+
+describe("navigations that keep the page and reload one region", () => {
+  const other = "892c1fff-2698-4c28-bffd-8f1eb5df182b";
+  it.each([
+    [`/prompt-chains/${uuid}`, `/prompt-chains/${other}`],
+    ["/prompt-chains", `/prompt-chains/${other}`],
+    [`/prompt-chains/${uuid}`, "/prompt-chains"],
+    ["/media", "/media/votes"],
+    ["/media/votes", "/media"],
+    ["/media", "/media"],
+    ["/profiles", "/profiles"],
+    ["/terms", "/terms"],
+    ["/generation-examples", "/generation-examples"],
+  ])("keeps the frame from %s to %s", (from, to) => expect(keepsFrame(from, to)).toBe(true));
+  it.each([
+    ["/", "/profiles"],
+    ["/", "/"],
+    ["/profiles", `/profiles/${uuid}`],
+    [`/profiles/${uuid}`, `/profiles/${other}`],
+    ["/media", `/media/${uuid}`],
+    ["/media", "/media/new"],
+    [`/media/${uuid}`, `/media/${uuid}`],
+    ["/terms", `/terms/${uuid}`],
+    ["/terms", "/generation-examples"],
+    ["/prompt-chains", "/terms"],
+    [`/generation-examples/${uuid}`, `/generation-examples/${uuid}`],
+  ])("loads the whole page from %s to %s", (from, to) => expect(keepsFrame(from, to)).toBe(false));
 });

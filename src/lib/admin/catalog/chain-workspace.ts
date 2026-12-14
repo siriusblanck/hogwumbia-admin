@@ -3,22 +3,23 @@ import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { readAll } from "@/lib/admin/read-all";
-import { formFieldSpecs } from "./registry";
-import { generationExamples, promptChainMix, promptChainSteps, promptChains } from "./resources/prompts";
+import { generationExamples, promptChainSteps, promptChains } from "./resources/prompts";
 import { rowSchema, selectColumns } from "./fields";
 import { loadLabels } from "./data";
-import type { CatalogRow, FormFieldSpec, RelationLabels, Resource } from "./types";
+import type { CatalogRow, RelationLabels, Resource } from "./types";
 
 type AdminClient = ReturnType<typeof createAdminClient>;
 export type RequestSummary = { total: number; succeeded: number; failed: number; pending: number; latest: string | null };
 export type ChainWorkspace = {
   chains: CatalogRow[];
-  selected: null | { chain: CatalogRow; mix: CatalogRow | null; steps: CatalogRow[]; examples: CatalogRow[]; requests: RequestSummary };
+  selected: null | { chain: CatalogRow; steps: CatalogRow[]; examples: CatalogRow[]; requests: RequestSummary };
   labels: RelationLabels;
-  mixFields: FormFieldSpec[];
 };
 
+export type ChainLink = { id: string; name: string; active: boolean };
+
 const requestSchema = z.object({ id: z.uuid(), status: z.string(), created_at: z.string() });
+const chainLinkSchema = z.object({ id: z.uuid(), name: z.string(), is_active: z.boolean() });
 const writerChainSchema = z.object({ id: z.uuid(), character_id: z.uuid().nullable() });
 
 function rows(admin: AdminClient, resource: Resource, chainId: string) {
@@ -39,14 +40,13 @@ function labelTables() {
 
 async function loadSelected(admin: AdminClient, chain: CatalogRow) {
   const id = String(chain.id);
-  const [steps, mix, examples, requests] = await Promise.all([
+  const [steps, examples, requests] = await Promise.all([
     rows(admin, promptChainSteps, id),
-    rows(admin, promptChainMix, id),
     rows(admin, generationExamples, id),
     readAll(admin, "generation_requests", "id,status,created_at", requestSchema, [{ column: "created_at", ascending: false }], { column: "prompt_chain_id", value: id }),
   ]);
   const ordered = [...steps].sort((a, b) => Number(a.step_order) - Number(b.step_order));
-  return { chain, mix: mix[0] ?? null, steps: ordered, examples, requests: summarize(requests) };
+  return { chain, steps: ordered, examples, requests: summarize(requests) };
 }
 
 /** Every chain, plus everything that belongs to the selected one (the first when `id` is null). */
@@ -59,7 +59,14 @@ export async function loadChainWorkspace(id: string | null): Promise<ChainWorksp
   ]);
   const wanted = id === null ? chains[0]?.id : z.uuid().safeParse(id).success ? id : undefined;
   const chain = chains.find((c) => c.id === wanted);
-  return { chains, selected: chain ? await loadSelected(admin, chain) : null, labels, mixFields: formFieldSpecs(promptChainMix, {}) };
+  return { chains, selected: chain ? await loadSelected(admin, chain) : null, labels };
+}
+
+/** The chain list beside every chain's page, in name order. */
+export async function loadChainList(): Promise<ChainLink[]> {
+  await requireAdmin();
+  const chains = await readAll(createAdminClient(), promptChains.table, "id,name,is_active", chainLinkSchema, promptChains.order);
+  return chains.map((chain) => ({ id: chain.id, name: chain.name, active: chain.is_active }));
 }
 
 /** Writer id → that writer's chain id, so the overview can open a writer's chain. */

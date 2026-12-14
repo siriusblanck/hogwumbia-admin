@@ -8,5 +8,5 @@ export default function Search({ q, placeholder }: { q: string; placeholder: str
     const value = String(new FormData(event.currentTarget).get("q") ?? "").trim();
     const destination = navigationDestination(`?${new URLSearchParams({ q: value })}`, window.location.href);
     if (destination) navigate(destination);
-  }}><label className="sr-only" htmlFor="q">{placeholder}</label><span aria-hidden="true">⌕</span><input key={q} id="q" name="q" defaultValue={q} placeholder={placeholder} maxLength={100} /><button className="button small">Search</button>{q && <TransitionLink href="?">Clear</TransitionLink>}</form>;
+  }}><label className="sr-only" htmlFor="q">{placeholder}</label><input key={q} id="q" name="q" defaultValue={q} placeholder={placeholder} maxLength={100} /><button className="button small">Search</button>{q && <TransitionLink href="?">Clear</TransitionLink>}</form>;
 }

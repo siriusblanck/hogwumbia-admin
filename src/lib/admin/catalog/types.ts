@@ -29,7 +29,6 @@ export type Resource = {
   title: string;
   singular: string;
   group: string;
-  icon: string;
 } & {
   table: string;
   idColumn: string;

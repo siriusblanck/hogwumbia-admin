@@ -11,7 +11,7 @@ export function CreateForm({writers}: {writers:{id:string;name:string}[]}) {
     <fieldset className="editor-fields" disabled={pending}>
       <label htmlFor="character_id">Character</label><select name="character_id" id="character_id" required value={character} onChange={event => setCharacter(event.target.value)}><option value="" disabled>Choose a character…</option>{writers.map(w=><option key={w.id} value={w.id}>{w.name}</option>)}</select>
       <label htmlFor="twist">Twist <span className="muted">(optional)</span></label><textarea id="twist" name="twist" value={twist} onChange={event => setTwist(event.target.value)} maxLength={140} rows={3} placeholder="Add a detail for the post…"/><p className="fine">140 characters maximum.</p>
-      <FormFeedback state={state} pending={pending}/><ActionButton pending={pending} pendingLabel="Generating…">Generate & publish →</ActionButton>
+      <FormFeedback state={state} pending={pending}/><ActionButton pending={pending} pendingLabel="Generating…">Generate & publish</ActionButton>
     </fieldset>
     {pending && <div className="generation-progress" role="status"><div className="generation-preview" aria-hidden="true"><div className="skeleton-block"/><div><div className="skeleton-block"/><div className="skeleton-block"/></div></div><p>Generating caption and image…</p><div className="action-progress" aria-hidden="true"><i/></div></div>}
   </form>;

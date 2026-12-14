@@ -18,8 +18,8 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Suspense, use, useEffect, useState, type ReactNode } from "react";
 import type { FormState } from "@/lib/admin/validation";
-const h = vi.hoisted(() => ({ path: "/", query: "", push: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), oauth: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: h.push }), usePathname: () => h.path, useSearchParams: () => new URLSearchParams(h.query) }));
+const h = vi.hoisted(() => ({ path: "/", query: "", segment: null as string | null, push: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), oauth: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: h.push }), usePathname: () => h.path, useSearchParams: () => new URLSearchParams(h.query), useSelectedLayoutSegment: () => h.segment }));
 vi.mock("next/link", () => ({ default: ({ onNavigate, href, children, ...props }: { onNavigate?: (event: { preventDefault: () => void }) => void; href: string; children: ReactNode }) => <a {...props} href={href} onClick={event => { event.preventDefault(); onNavigate?.({ preventDefault: () => undefined }); }}>{children}</a> }));
 vi.mock("@/app/(admin)/media/actions", () => ({ createMedia: h.create, updateMedia: h.update, deleteMedia: h.remove }));
 vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({ auth: { signInWithOAuth: h.oauth } }) }));
@@ -27,6 +27,9 @@ import { AdminTransitions, RouteContent, TransitionLink, useAdminNavigation } fr
 import Navigation from "@/components/navigation";
 import { CATALOG_SECTIONS, NAV_SECTIONS } from "@/lib/admin/catalog/sections";
 import PageSkeleton from "@/components/page-skeleton";
+import { LocalFrame } from "@/components/local-frame";
+import { ChainList } from "@/components/chain-list";
+import { LibraryTabs } from "@/components/library-tabs";
 import Search from "@/components/search";
 import { ActionButton, Disclosure, FormFeedback, SubmitButton } from "@/components/action-feedback";
 import { CreateForm, DeleteForm, EditForm } from "@/components/media-forms";
@@ -42,7 +45,7 @@ function DeferredPage({ request }: { request: Promise<void> }) {
   return <p>Loaded profiles</p>;
 }
 beforeEach(() => {
-  vi.clearAllMocks(); h.path = "/"; h.query = "";
+  vi.clearAllMocks(); h.path = "/"; h.query = ""; h.segment = null;
   h.push.mockReset();
   window.history.replaceState({}, "", "/");
   Object.defineProperty(window, "matchMedia", { configurable: true, value: vi.fn(() => ({ matches: false })) });
@@ -157,13 +160,67 @@ describe("navigation feedback", () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(150); });
     view.unmount(); expect(remove).toHaveBeenCalledWith("popstate", expect.any(Function)); remove.mockRestore();
   });
-  it("searches with encoded values and resets pagination", async () => {
+  it("searches with encoded values and resets pagination, reloading only the results", async () => {
     vi.useFakeTimers(); h.path = "/profiles"; window.history.replaceState({}, "", "/profiles?page=3");
-    render(<Harness><Search q="" placeholder="Search profiles"/></Harness>);
+    const { container } = render(<Harness><Search q="" placeholder="Search profiles"/><LocalFrame><p>Profile rows</p></LocalFrame></Harness>);
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "  A&B <x>  " } });
     fireEvent.submit(screen.getByRole("search"));
     expect(h.push).toHaveBeenCalledWith("/profiles?q=A%26B+%3Cx%3E");
-    expect(screen.getByRole("status", { name: "Loading profiles" })).toBeTruthy();
+    expect(container.querySelector(".page-skeleton")).toBeNull();
+    expect(screen.getByRole("search").closest("[hidden]")).toBeNull();
+    expect(screen.queryByText("Profile rows")).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("Loading profiles…");
+    await act(async () => { await vi.advanceTimersByTimeAsync(150); });
+    expect(screen.getByText("Profile rows")).toBeTruthy();
+  });
+  it("keeps the chain list and reloads only the chain detail when switching chains", async () => {
+    vi.useFakeTimers(); h.path = "/prompt-chains/a"; window.history.replaceState({}, "", "/prompt-chains/a");
+    const { container } = render(<AdminTransitions><NavigationProbe/><RouteContent><nav><TransitionLink href="/prompt-chains/b">Luna</TransitionLink></nav><LocalFrame className="chain-frame"><p>Albus detail</p></LocalFrame></RouteContent></AdminTransitions>);
+    expect(screen.getByRole("status").textContent).toBe("");
+    fireEvent.click(screen.getByRole("link", { name: "Luna" }));
+    expect(h.push).toHaveBeenCalledWith("/prompt-chains/b");
+    expect(container.querySelector(".page-skeleton")).toBeNull();
+    expect(screen.getByRole("link", { name: "Luna" }).closest("[hidden]")).toBeNull();
+    expect(screen.queryByText("Albus detail")).toBeNull();
+    // The skeleton is the frame's direct child, so the frame's layout rules size it like the detail.
+    expect(container.querySelector(".local-frame.chain-frame[inert] > .chain-detail")).not.toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("Loading prompt chains…");
+    expect(screen.getByTestId("navigation").textContent).toBe("/prompt-chains/b:true");
+    await act(async () => { await vi.advanceTimersByTimeAsync(150); });
+    expect(screen.getByText("Albus detail")).toBeTruthy();
+  });
+  it("keeps the chain list on back and forward between chains", async () => {
+    vi.useFakeTimers(); h.path = "/prompt-chains/b";
+    const { container } = render(<AdminTransitions><RouteContent><p>Chain list</p><LocalFrame><p>Luna detail</p></LocalFrame></RouteContent></AdminTransitions>);
+    window.history.replaceState({}, "", "/prompt-chains/a");
+    fireEvent.popState(window);
+    expect(container.querySelector(".page-skeleton")).toBeNull();
+    expect(screen.getByText("Chain list").closest("[hidden]")).toBeNull();
+    expect(screen.queryByText("Luna detail")).toBeNull();
+    await act(async () => { await vi.advanceTimersByTimeAsync(150); });
+    expect(screen.getByText("Luna detail")).toBeTruthy();
+    expect(container.querySelector(".local-frame[inert]")).toBeNull();
+  });
+  it("marks the chain you picked at once, before its detail loads", async () => {
+    vi.useFakeTimers(); h.path = "/prompt-chains/a"; h.segment = "a"; window.history.replaceState({}, "", "/prompt-chains/a");
+    render(<AdminTransitions><ChainList chains={[{ id: "a", name: "Albus", active: true }, { id: "b", name: "Luna", active: false }]}/></AdminTransitions>);
+    expect(screen.getByRole("link", { name: "Albus" }).getAttribute("aria-current")).toBe("page");
+    fireEvent.click(screen.getByRole("link", { name: /Luna/ }));
+    expect(screen.getByRole("link", { name: /Luna/ }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("link", { name: "Albus" }).getAttribute("aria-current")).toBeNull();
+    await act(async () => { await vi.advanceTimersByTimeAsync(150); });
+  });
+  it("marks the first chain on the chain index", () => {
+    h.path = "/prompt-chains"; h.segment = null;
+    render(<AdminTransitions><ChainList chains={[{ id: "a", name: "Albus", active: true }, { id: "b", name: "Luna", active: true }]}/></AdminTransitions>);
+    expect(screen.getByRole("link", { name: "Albus" }).getAttribute("aria-current")).toBe("page");
+  });
+  it("marks the media library tab you picked at once", async () => {
+    vi.useFakeTimers(); h.path = "/media"; window.history.replaceState({}, "", "/media");
+    render(<AdminTransitions><LibraryTabs current="posts"/></AdminTransitions>);
+    fireEvent.click(screen.getByRole("link", { name: "Votes & ratings" }));
+    expect(screen.getByRole("link", { name: "Votes & ratings" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("link", { name: "Posts" }).getAttribute("aria-current")).toBeNull();
     await act(async () => { await vi.advanceTimersByTimeAsync(150); });
   });
   it("clears search through a client navigation and ignores an identical query", async () => {
@@ -187,7 +244,7 @@ describe("accessible loading and action states", () => {
   it.each([["/", "overview"], ["/profiles", "profiles"], ["/votes", "media library"], ["/media/votes", "media library"], ["/profiles/id", "profile"], ["/media", "media library"], ["/media/new", "create post"], ["/media/id", "edit post"]])("announces the matching skeleton for %s", (path, title) => {
     const { container } = render(<PageSkeleton pathname={path}/>);
     expect(screen.getByRole("status").getAttribute("aria-label")).toBe(`Loading ${title}`);
-    expect(container.querySelector(".skeleton-block")).not.toBeNull();
+    expect(container.querySelector(".skeleton-block, .skeleton-text, .skeleton-ghost")).not.toBeNull();
   });
   it("uses the overview skeleton by default", () => { render(<PageSkeleton/>); expect(screen.getByRole("status").getAttribute("aria-label")).toBe("Loading overview"); });
   it("disables pending action buttons and restores the idle label", () => {
@@ -242,14 +299,14 @@ describe("form progress and recovery", () => {
     render(<CreateForm writers={[{ id: "writer-id", name: "Ron" }]}/>);
     fireEvent.change(screen.getByLabelText("Character"), { target: { value: "writer-id" } });
     fireEvent.change(screen.getByLabelText(/Twist/), { target: { value: "A radiator charges rent" } });
-    fireEvent.submit(screen.getByRole("button", { name: "Generate & publish →" }).closest("form")!);
+    fireEvent.submit(screen.getByRole("button", { name: "Generate & publish" }).closest("form")!);
     expect(screen.getByRole("status").textContent).toContain("Generating caption and image"); expect((screen.getByRole("button", { name: "Generating…" }) as HTMLButtonElement).disabled).toBe(true);
     expect(h.create.mock.calls[0][1].get("character_id")).toBe("writer-id"); expect(h.create.mock.calls[0][1].get("twist")).toBe("A radiator charges rent");
     await act(async () => { request.resolve({ error: "Generation failed" }); });
     expect(screen.queryByRole("status")).toBeNull(); expect(screen.getByRole("alert").textContent).toContain("Generation failed");
     expect((screen.getByLabelText("Character") as HTMLSelectElement).value).toBe("writer-id");
     expect((screen.getByLabelText(/Twist/) as HTMLTextAreaElement).value).toBe("A radiator charges rent");
-    expect((screen.getByRole("button", { name: "Generate & publish →" }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole("button", { name: "Generate & publish" }) as HTMLButtonElement).disabled).toBe(false);
   });
   it("retains the destructive warning and sends explicit delete confirmation", async () => {
     const request = pendingResult<FormState>(); h.remove.mockReturnValueOnce(request.promise); render(<DeleteForm id="post-id"/>);

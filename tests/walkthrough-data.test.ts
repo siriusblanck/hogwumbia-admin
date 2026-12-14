@@ -8,8 +8,9 @@
  * profileActivity: unknown id returns null; a member's posts (newest first) and votes
  *                  (newest first, with the post they rated, or null once it is gone).
  * loadChainWorkspace: no id selects the first chain; an unknown or malformed id selects
- *                     nothing; the selected chain carries its steps in order, mix row,
- *                     examples and a request summary, plus labels for writers and models.
+ *                     nothing; the selected chain carries its steps in order, examples and
+ *                     a request summary, plus labels for writers and models; the mix is
+ *                     not read (the page no longer shows it).
  * loadWriterChains: maps each writer to their chain; chains without a writer are skipped.
  * statistics: each writer keeps its id so the overview can link it to its chain.
  * Redirects: old Votes, Chain steps and Chain mix addresses land on the merged pages.
@@ -21,7 +22,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: h.admin }));
 
 import { loadMediaVotes, type Snapshot } from "@/lib/admin/data";
 import { profileActivity } from "@/lib/admin/profile-activity";
-import { loadChainWorkspace, loadWriterChains } from "@/lib/admin/catalog/chain-workspace";
+import { loadChainList, loadChainWorkspace, loadWriterChains } from "@/lib/admin/catalog/chain-workspace";
 import { statistics } from "@/lib/admin/statistics";
 import nextConfig from "../next.config";
 
@@ -70,6 +71,7 @@ describe("authorization", () => {
     ["loadMediaVotes", () => loadMediaVotes(postId)],
     ["loadChainWorkspace", () => loadChainWorkspace(null)],
     ["loadWriterChains", () => loadWriterChains()],
+    ["loadChainList", () => loadChainList()],
   ])("%s never touches the privileged client after auth denial", async (_name, call) => {
     h.requireAdmin.mockRejectedValueOnce(new Error("denied"));
     await expect(call()).rejects.toThrow("denied");
@@ -156,7 +158,6 @@ describe("loadChainWorkspace", () => {
       { id: voterB, prompt_chain_id: chainA, step_order: 2, title: "Illustration", llm_model_id: modelId, instructions: "Paint it.", created_at: "2026-10-29T00:00:00Z" },
       { id: voterA, prompt_chain_id: chainA, step_order: 1, title: "Caption", llm_model_id: modelId, instructions: "Write it.", created_at: "2026-10-29T00:00:00Z" },
     ];
-    pages.prompt_chain_mix = [{ prompt_chain_id: chainA, weight: 3, is_enabled: true, updated_at: "2026-10-29T00:00:00Z" }];
     pages.generation_examples = [{ id: postId, prompt_chain_id: chainA, scene: "Hall", twist: null, caption: "Ten points.", notes: null, is_active: true, created_at: "2026-10-29T00:00:00Z", updated_at: "2026-10-29T00:00:00Z" }];
     pages.generation_requests = [
       { id: voterA, prompt_chain_id: chainA, status: "succeeded", created_at: "2026-12-02T00:00:00Z" },
@@ -172,19 +173,28 @@ describe("loadChainWorkspace", () => {
     const selected = workspace.selected!;
     expect(selected.chain.id).toBe(chainA);
     expect(selected.steps.map((step) => step.title)).toEqual(["Caption", "Illustration"]);
-    expect(selected.mix).toMatchObject({ weight: 3, is_enabled: true });
     expect(selected.examples.map((example) => example.caption)).toEqual(["Ten points."]);
     expect(selected.requests).toEqual({ total: 2, succeeded: 1, failed: 1, pending: 0, latest: "2026-12-03T00:00:00Z" });
     expect(workspace.labels.characters?.[writerA]).toBe("Albus Dumbledore");
     expect(workspace.labels.llm_models?.[modelId]).toBe("Gemini text");
-    expect(workspace.mixFields.map((field) => field.name)).toEqual(["weight", "is_enabled"]);
+    expect(Object.keys(selected)).toEqual(["chain", "steps", "examples", "requests"]);
+    expect(eqCalls.map((call) => call.table)).not.toContain("prompt_chain_mix");
   });
 
   it("selects the requested chain, and nothing for unknown or malformed ids", async () => {
     expect((await loadChainWorkspace(chainB)).selected?.chain.id).toBe(chainB);
-    expect((await loadChainWorkspace(chainB)).selected?.mix).toBeNull();
     expect((await loadChainWorkspace(postId)).selected).toBeNull();
     expect((await loadChainWorkspace("new")).selected).toBeNull();
+  });
+});
+
+describe("loadChainList", () => {
+  it("lists every chain's id, name and whether it is active", async () => {
+    pages.prompt_chains = [chainRow(chainA, "Albus Dumbledore's Owl Post", writerA), { ...chainRow(chainB, "Luna Lovegood's Owl Post", null), is_active: false }];
+    expect(await loadChainList()).toEqual([
+      { id: chainA, name: "Albus Dumbledore's Owl Post", active: true },
+      { id: chainB, name: "Luna Lovegood's Owl Post", active: false },
+    ]);
   });
 });
 
