@@ -323,6 +323,8 @@ describe("form progress and recovery", () => {
     render(<SignInButton label="Continue with Google"/>); fireEvent.click(screen.getByRole("button"));
     expect((screen.getByRole("button", { name: "Opening Google…" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole("button")); expect(h.oauth).toHaveBeenCalledTimes(1);
+    expect(h.oauth).toHaveBeenCalledWith({ provider: "google", options: { redirectTo: `${window.location.origin}/auth/callback` } });
+    expect(window.location.hostname).toBe("localhost");
     await act(async () => { request.resolve({ error: new Error("Offline") }); });
     expect(screen.getByRole("alert").textContent).toContain("couldn't start sign-in"); expect((screen.getByRole("button", { name: "Continue with Google" }) as HTMLButtonElement).disabled).toBe(false);
   });

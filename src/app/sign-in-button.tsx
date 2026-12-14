@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Spinner } from "@/components/action-feedback";
+import { signInReturnUrl } from "@/lib/admin/sign-in-return";
 
 export default function SignInButton({ label = "Sign in", className = "text-button", initialError, onStart }: {
   label?: string;
@@ -24,7 +25,7 @@ export default function SignInButton({ label = "Sign in", className = "text-butt
       const supabase = createClient();
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo: `${window.location.origin}/auth/callback` },
+        options: { redirectTo: signInReturnUrl(window.location.origin) },
       });
       if (error) throw error;
     } catch {
